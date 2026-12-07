@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>3D 魔法圣诞树 · 挂上你的照片</title>
+    <meta name="description" content="指尖轻滑或挥挥手，点亮属于你的 3D 粒子圣诞树，还能挂上手机里的照片。">
+    <meta name="theme-color" content="#050d1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- 分享预览卡片 -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="3D 魔法圣诞树 · 挂上你的照片">
+    <meta property="og:description" content="指尖轻滑就能让粒子圣诞树炸裂成星云，还能把自己手机里的照片挂上去，支持拍照保存和手势控制。">
+    <meta property="og:image" content="./assets/og-image.png">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+            "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+        }
+    }
+    </script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">Loading Magic Tree</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <header class="top-bar">
+            <h1>Merry Christmas</h1>
+            <div class="top-actions">
+                <button class="icon-btn" id="save-btn" type="button" title="保存高清图" aria-label="保存高清图">
+                    <span class="btn-ico">📥</span>
+                    <span class="btn-txt">存图</span>
+                </button>
+                <button class="icon-btn" id="hide-ui-btn" type="button" title="隐藏界面" aria-label="隐藏界面">
+                    <span class="btn-ico">👁️</span>
+                    <span class="btn-txt">隐藏</span>
+                </button>
+                <button class="icon-btn" id="help-btn" type="button" title="玩法说明" aria-label="玩法说明">
+                    <span class="btn-ico">❓</span>
+                    <span class="btn-txt">玩法</span>
+                </button>
+            </div>
+        </header>
+
+        <div id="toast" role="status" aria-live="polite"></div>
+
+        <!-- 底部悬浮控制栏：手机单手可达，电脑同样顺手 -->
+        <nav class="dock" aria-label="圣诞树控制">
+            <button class="dock-btn is-active" id="mode-tree-btn" type="button" data-mode="TREE">
+                <span class="dock-ico">🎄</span>
+                <span class="dock-label">聚成树</span>
+            </button>
+            <button class="dock-btn" id="mode-scatter-btn" type="button" data-mode="SCATTER">
+                <span class="dock-ico">✨</span>
+                <span class="dock-label">散星云</span>
+            </button>
+            <button class="dock-btn" id="mode-focus-btn" type="button" data-mode="FOCUS">
+                <span class="dock-ico">🖼️</span>
+                <span class="dock-label">抽照片</span>
+            </button>
+            <label class="dock-btn dock-btn-accent" id="upload-label">
+                <span class="dock-ico">📷</span>
+                <span class="dock-label">挂照片</span>
+                <input type="file" id="file-input" multiple accept="image/*">
+            </label>
+            <button class="dock-btn" id="gesture-btn" type="button" aria-pressed="false">
+                <span class="dock-ico">🖐️</span>
+                <span class="dock-label">开手势</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- 隐藏界面后的极简恢复按钮（手机无 H 键） -->
+    <button id="restore-ui-btn" type="button" hidden>显示界面</button>
+
+    <!-- 摄像头预览：默认关闭，点击「开手势」后才出现 -->
+    <div id="webcam-wrapper" hidden>
+        <video id="webcam" autoplay playsinline muted></video>
+        <div id="debug-info">—</div>
+        <div id="status-info">准备中…</div>
+    </div>
+
+    <!-- 首次进入 / 玩法说明弹窗 -->
+    <div id="onboarding" hidden>
+        <div class="onboarding-card">
+            <h2>点亮你的 3D 圣诞树</h2>
+            <ul class="gesture-list">
+                <li>
+                    <span class="gesture-emoji">📷</span>
+                    <strong>挂上自己的照片</strong>
+                    <span>点底部「挂照片」从相册多选，照片仅在你的手机本地渲染，不会上传到任何服务器</span>
+                </li>
+                <li>
+                    <span class="gesture-emoji">👆</span>
+                    <strong>指尖触控玩法</strong>
+                    <span>单指拖拽旋转、双指缩放；点底部按钮随时切换「聚成树 / 散星云 / 抽照片」</span>
+                </li>
+                <li>
+                    <span class="gesture-emoji">🖐️</span>
+                    <strong>进阶：隔空手势（可选）</strong>
+                    <span>点「开手势」开启前置镜头：✊ 握拳聚树 · 🖐️ 张开散星云 · 🤏 捏合抓照片</span>
+                </li>
+            </ul>
+            <p class="onboarding-note">
+                提示：微信内如果无法开启摄像头，可直接用底部按钮玩，或点右上角「在浏览器打开」体验隔空手势。
+            </p>
+            <button class="primary-btn" id="onboarding-close" type="button">开始体验</button>
+        </div>
+    </div>
+
+    <!-- 手机保存图片弹窗（适配 iOS Safari 与微信长按保存） -->
+    <div id="save-modal" hidden>
+        <div class="save-modal-card">
+            <img id="save-preview-img" alt="圣诞树高清截图">
+            <p class="save-modal-tip">长按上方图片即可保存到手机相册 ✨</p>
+            <div class="save-modal-actions">
+                <a class="primary-btn" id="save-download-link" download="christmas-tree.png">下载原图</a>
+                <button class="ghost-btn" id="save-modal-close" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
